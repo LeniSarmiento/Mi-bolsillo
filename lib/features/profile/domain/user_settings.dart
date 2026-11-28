@@ -15,6 +15,7 @@ enum PayFrequency {
 class UserSettings {
   const UserSettings({
     required this.userName,
+    this.currencyCode = 'COP',
     required this.monthlyIncomeCop,
     required this.payFrequency,
     required this.autoRepeatBaseIncome,
@@ -40,6 +41,7 @@ class UserSettings {
   );
 
   final String userName;
+  final String currencyCode;
   final int monthlyIncomeCop;
   final PayFrequency payFrequency;
   final bool autoRepeatBaseIncome;
@@ -54,6 +56,7 @@ class UserSettings {
 
   UserSettings copyWith({
     String? userName,
+    String? currencyCode,
     int? monthlyIncomeCop,
     PayFrequency? payFrequency,
     bool? autoRepeatBaseIncome,
@@ -66,6 +69,7 @@ class UserSettings {
   }) {
     return UserSettings(
       userName: userName ?? this.userName,
+      currencyCode: currencyCode ?? this.currencyCode,
       monthlyIncomeCop: monthlyIncomeCop ?? this.monthlyIncomeCop,
       payFrequency: payFrequency ?? this.payFrequency,
       autoRepeatBaseIncome: autoRepeatBaseIncome ?? this.autoRepeatBaseIncome,

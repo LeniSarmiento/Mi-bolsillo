@@ -266,12 +266,12 @@ void main() {
     expect((await rows()).single.amount, 2400000);
   });
 
-  test('copias formato 1 siguen siendo legibles; exportaciones nuevas usan formato 2', () async {
+  test('copias formato 1 siguen siendo legibles; exportaciones nuevas usan formato 3', () async {
     await ledger.save(item(TransactionType.expense));
     final backup = LocalBackup(db);
     final payload =
         jsonDecode(utf8.decode(await backup.export())) as Map<String, dynamic>;
-    expect(payload['formatVersion'], 2);
+    expect(payload['formatVersion'], 3);
     payload['formatVersion'] = 1;
     final archive = backup.prepare(
       Uint8List.fromList(utf8.encode(jsonEncode(payload))),

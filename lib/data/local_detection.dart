@@ -1,3 +1,5 @@
+import 'local_repositories.dart';
+
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -41,11 +43,23 @@ class LocalDetection
   final NotificationBridge bridge;
   FinanceDatabase get db => ledger.db;
   @override
-  Future<bool> isEnabled() => bridge.enabled();
+  Future<bool> isEnabled() async =>
+      (await LocalSettings(ledger).getSettings()).currencyCode == 'COP' &&
+      await bridge.enabled();
   @override
-  Future<void> setEnabled(bool enabled) => bridge.setEnabled(enabled);
+  Future<void> setEnabled(bool enabled) async {
+    if (enabled &&
+        (await LocalSettings(ledger).getSettings()).currencyCode != 'COP') {
+      throw const FormatException('La detección automática solo admite COP.');
+    }
+    await bridge.setEnabled(enabled);
+  }
+
   Future<void> importQueue() async {
     final ids = await db.transaction(() async {
+      if ((await LocalSettings(ledger).getSettings()).currencyCode != 'COP') {
+        return <String>[];
+      }
       final items = await bridge.peek();
       for (final v in items) {
         final id = v['id'] as String;

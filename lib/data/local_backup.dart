@@ -1,3 +1,7 @@
+import '../core/currency/app_currency.dart';
+import 'local_repositories.dart';
+import 'ledger.dart';
+
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -14,9 +18,14 @@ class LocalBackup {
   static const maxBytes = 20 * 1024 * 1024;
 
   Future<Uint8List> export() => db.transaction(() async {
+    final currency = (await LocalSettings(
+      Ledger(db),
+    ).getSettings()).currencyCode;
     final data = <String, dynamic>{
+      'currency': currency,
+      'moneyDecimals': AppCurrency.byCode(currency).decimals,
       'application': 'mi_bolsillo',
-      'formatVersion': 2,
+      'formatVersion': 3,
       'schemaVersion': 3,
       'exportedAt': DateTime.now().toUtc().toIso8601String(),
       'categories': (await db.select(db.categories).get())
@@ -29,7 +38,15 @@ class LocalBackup {
           .map((r) => r.toJson())
           .toList(),
       'preferences': (await db.select(db.preferences).get())
-          .map((r) => r.toJson())
+          .map(
+            (r) => Preference(
+              id: r.id,
+              payload: jsonEncode({
+                ...jsonDecode(r.payload) as Map<String, dynamic>,
+                'currency': currency,
+              }),
+            ).toJson(),
+          )
           .toList(),
       'detectionReceipts': (await db.select(db.detectionReceipts).get())
           .map((r) => r.toJson())
@@ -49,8 +66,15 @@ class LocalBackup {
       if (bytes.length > maxBytes) throw const FormatException();
       final data = jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>;
       if (data['application'] != 'mi_bolsillo' ||
-          !const [1, 2].contains(data['formatVersion']) ||
+          !const [1, 2, 3].contains(data['formatVersion']) ||
           data['schemaVersion'] != 3) {
+        throw const FormatException();
+      }
+      final currency = data['formatVersion'] == 3 ? data['currency'] : 'COP';
+      if (currency is! String ||
+          !AppCurrency.supports(currency) ||
+          (data['formatVersion'] == 3 &&
+              data['moneyDecimals'] != AppCurrency.byCode(currency).decimals)) {
         throw const FormatException();
       }
       List<T> rows<T>(String name, T Function(Map<String, dynamic>) parse) {
@@ -170,6 +194,10 @@ class LocalBackup {
         final p = Preference.fromJson(r);
         require(p.id == 1);
         final settings = jsonDecode(p.payload) as Map<String, dynamic>;
+        if (data['formatVersion'] == 3) {
+          require(settings['currency'] == currency);
+        }
+        settings['currency'] = currency;
         final salary = settings['salary'];
         require(salary is int && salary >= 0 && salary <= 9007199254740991);
         // Restoring a file never grants Android permissions or enables reminders.
@@ -178,6 +206,7 @@ class LocalBackup {
         return Preference(id: 1, payload: jsonEncode(settings));
       });
       require(preferences.length <= 1);
+      if (currency != 'COP') require(preferences.length == 1);
       final detections = rows(
         'detectionReceipts',
         (r) => DetectionReceipt.fromJson(r),

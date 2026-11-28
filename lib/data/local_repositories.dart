@@ -1,3 +1,5 @@
+import '../core/currency/app_currency.dart';
+
 import 'dart:convert';
 
 import 'package:drift/drift.dart';
@@ -213,6 +215,10 @@ class LocalSettings implements SettingsRepository {
 
     return UserSettings(
       userName: name,
+      currencyCode:
+          map['currency'] is String && AppCurrency.supports(map['currency'])
+          ? map['currency']
+          : 'COP',
       monthlyIncomeCop: salary,
       payFrequency: enumValue(
         PayFrequency.values,
@@ -247,6 +253,20 @@ class LocalSettings implements SettingsRepository {
   Future<UserSettings> _persist(UserSettings s, bool configure) =>
       db.transaction(() async {
         final old = await getSettings();
+        if (!AppCurrency.supports(s.currencyCode)) {
+          throw const FormatException('Moneda no admitida');
+        }
+        if (old.currencyCode != s.currencyCode) {
+          final movements = await (db.select(db.movements)..limit(1)).get();
+          final budgets = await (db.select(db.spendingLimits)..limit(1)).get();
+          if (movements.isNotEmpty ||
+              budgets.isNotEmpty ||
+              old.monthlyIncomeCop != 0) {
+            throw const FormatException(
+              'La moneda no se puede cambiar con movimientos o presupuestos registrados. No se realiza conversión de divisas.',
+            );
+          }
+        }
         if (configure ||
             s.monthlyIncomeCop != old.monthlyIncomeCop ||
             s.autoRepeatBaseIncome != old.autoRepeatBaseIncome ||
@@ -263,6 +283,7 @@ class LocalSettings implements SettingsRepository {
                 id: 1,
                 payload: jsonEncode({
                   'name': s.userName,
+                  'currency': s.currencyCode,
                   'salary': s.monthlyIncomeCop,
                   'frequency': s.payFrequency.name,
                   'repeat': s.autoRepeatBaseIncome,

@@ -9,22 +9,34 @@ import 'package:pdf/widgets.dart' as pw;
 import '../../features/analysis/application/analysis_provider.dart';
 import '../../features/transactions/domain/transaction_item.dart';
 import '../widgets/app_snackbar.dart';
-import 'cop_formatter.dart';
+import '../currency/money.dart';
+import '../currency/app_currency.dart';
 import '../security/device_security.dart';
 
-String movementCsv(Iterable<TransactionItem> items) {
+String movementCsv(
+  Iterable<TransactionItem> items, {
+  String currencyCode = 'COP',
+}) {
+  final money = Money(AppCurrency.byCode(currencyCode));
   String cell(String s) {
     final safe = RegExp(r'^[=+@\-\t\r]').hasMatch(s) ? "'$s" : s;
     return '"${safe.replaceAll('"', '""')}"';
   }
 
   return [
-    ['Fecha', 'Tipo', 'Monto COP', 'Descripción', 'Categoría', 'Método'],
+    [
+      'Fecha',
+      'Tipo',
+      'Monto $currencyCode',
+      'Descripción',
+      'Categoría',
+      'Método',
+    ],
     ...items.map(
       (m) => [
         m.date.toIso8601String(),
         m.isIncome ? 'Ingreso' : 'Gasto',
-        m.amountCop.toString(),
+        money.decimalString(m.amountCop),
         m.description,
         m.categoryOrOrigin,
         m.paymentMethod,
@@ -38,8 +50,11 @@ Future<void> exportLedger(BuildContext context, List<TransactionItem> items) =>
       context,
       'movimientos.csv',
       'text/csv',
-      () async =>
-          Uint8List.fromList(utf8.encode('\uFEFF${movementCsv(items)}')),
+      () async => Uint8List.fromList(
+        utf8.encode(
+          '\uFEFF${movementCsv(items, currencyCode: Money.of(context).code)}',
+        ),
+      ),
     );
 Future<void> exportReport(
   BuildContext context,
@@ -51,12 +66,14 @@ Future<void> exportReport(
     pw.MultiPage(
       build: (_) => [
         pw.Header(text: 'Mi Bolsillo - Resumen $period'),
-        pw.Text('Ingresos: ${CopFormatter.format(r.totalIncomeCop)}'),
-        pw.Text('Gastos: ${CopFormatter.format(r.totalExpensesCop)}'),
-        pw.Text('Disponible: ${CopFormatter.format(r.savedCop)}'),
+        pw.Text('Ingresos: ${Money.of(context).format(r.totalIncomeCop)}'),
+        pw.Text('Gastos: ${Money.of(context).format(r.totalExpensesCop)}'),
+        pw.Text('Disponible: ${Money.of(context).format(r.savedCop)}'),
         pw.Header(level: 1, text: 'Gastos por categoría'),
         ...r.categories.map(
-          (c) => pw.Text('${c.category}: ${CopFormatter.format(c.amountCop)}'),
+          (c) => pw.Text(
+            '${c.category}: ${Money.of(context).format(c.amountCop)}',
+          ),
         ),
       ],
     ),
