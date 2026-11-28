@@ -6,6 +6,7 @@ import 'app/app.dart';
 import 'app/providers.dart';
 import 'core/routing/app_routes.dart';
 import 'core/security/security_gate.dart';
+import 'data/ledger.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -51,7 +52,35 @@ class _StartupState extends ConsumerState<FinanceStartup> {
       return MaterialApp(
         home: Scaffold(
           body: Center(
-            child: snapshot.hasError
+            child: snapshot.connectionState != ConnectionState.done
+                ? const CircularProgressIndicator()
+                : snapshot.error is RecurrenceRecoveryRequired
+                ? Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text(
+                          'Las repeticiones acumuladas superan los límites admitidos. Puedes detener todas las repeticiones para abrir el historial. Los movimientos registrados se conservan y las repeticiones pendientes no se generan. Después podrás configurar nuevas series y revisar el ingreso base en Perfil.',
+                        ),
+                        const SizedBox(height: 16),
+                        FilledButton(
+                          onPressed: () {
+                            setState(() {
+                              opening = ref
+                                  .read(ledgerProvider)
+                                  .pauseRecurrencesForRecovery()
+                                  .then((_) => _open());
+                            });
+                          },
+                          child: const Text(
+                            'Detener repeticiones y abrir historial',
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                : snapshot.hasError
                 ? FilledButton(
                     onPressed: () {
                       ref.invalidate(databaseProvider);

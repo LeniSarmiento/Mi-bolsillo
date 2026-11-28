@@ -87,3 +87,9 @@ Despu茅s de modificar las declaraciones de Drift, ejecuta `dart run build_runner
 Las pruebas de seguridad incluyen contrase帽a incorrecta, alteraci贸n y truncado de respaldos, par谩metros KDF hostiles, l铆mites de recurrencias, migraci贸n cifrada, clave incorrecta, borrado de contenido y bloqueo por cancelaci贸n, inactividad y segundo plano. Antes de distribuir una release firmada se debe probar en un tel茅fono Android la autenticaci贸n real, Keystore, bloqueo en aplicaciones recientes, recepci贸n con Flutter cerrado, revocaci贸n del permiso, reinicio, selectores de archivos y restauraci贸n desde una copia de prueba. Las pruebas Kotlin del parser usan textos sint茅ticos: no certifican compatibilidad con todos los avisos reales. Hace falta un keystore de producci贸n para firmar la release; no se crea ni incluye uno en el repositorio.
 
 Los recursos web `drift_worker.js` y `sqlite3.wasm` son los binarios de la release de Drift 2.35.4, compatibles con sqlite3 3.9.2. Se empaquetan con el proyecto. Al actualizar Drift, sustituye ambos por los recursos compatibles y comprueba sus sumas SHA-256.
+
+### Recuperaci髇 de recurrencias y fallos de migraci髇
+
+Si el arranque detecta repeticiones fuera de los l韒ites admitidos, ofrece detener todas las repeticiones y abrir el historial. La acci髇 requiere pulsar el bot髇 explicativo: conserva los movimientos registrados, no genera el atraso y desactiva las programaciones existentes, incluido el ingreso base. Despu閟 se pueden crear nuevas series y revisar el ingreso base en Perfil. No se omiten los errores de base de datos ni se borran datos para intentar abrir la aplicaci髇.
+
+Una migraci髇 fallida cierra primero todas sus conexiones y limpia el temporal y sus archivos auxiliares, conservando el original. Si el sistema impide la limpieza o mata el proceso, el siguiente intento vuelve a limpiarlos. No se garantiza borrado forense en memoria flash.

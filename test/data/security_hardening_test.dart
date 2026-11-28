@@ -30,6 +30,29 @@ TransactionItem _entry() => TransactionItem(
 );
 
 void main() {
+  test(
+    'migration verification failure removes temporary and preserves source',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('migration_failure_');
+      addTearDown(() => dir.delete(recursive: true));
+      final original = '${dir.path}/legacy.sqlite';
+      final destination = '${dir.path}/secure.sqlite';
+      final db = sqlite3.open(original);
+      db.execute('CREATE TABLE unrelated (value TEXT)');
+      db.execute('INSERT INTO unrelated VALUES (?)', [_marker]);
+      db.close();
+      final before = await File(original).readAsBytes();
+      await expectLater(
+        migrateEncryptedDatabase(original, destination, _key),
+        throwsStateError,
+      );
+      expect(await File(original).readAsBytes(), before);
+      expect(await File(destination).exists(), isFalse);
+      for (final suffix in ['', '-journal', '-wal', '-shm']) {
+        expect(await File('$destination.migrating$suffix').exists(), isFalse);
+      }
+    },
+  );
   test('editing a series at the rule cap preserves its slot and rejects an extra rule', () async {
     final db = FinanceDatabase(NativeDatabase.memory());
     addTearDown(db.close);
@@ -180,6 +203,15 @@ void main() {
       );
       await expectLater(ledger.generateDue(), throwsFormatException);
       expect(await db.select(db.movements).get(), hasLength(1));
+      await ledger.pauseRecurrencesForRecovery();
+      await ledger.generateDue();
+      final recovered = await db.select(db.movements).getSingle();
+      expect(recovered.id, saved.id);
+      expect(recovered.amount, saved.amountCop);
+      expect(recovered.description, saved.description);
+      expect(recovered.nextDue, isNull);
+      expect(recovered.frequency, 'none');
+      expect(await ledger.confirmed(incomes: false), hasLength(1));
     },
   );
 

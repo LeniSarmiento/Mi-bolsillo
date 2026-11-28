@@ -11,12 +11,13 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     private val authentication by lazy { DeviceAuthentication(this) }
+    private val backupImport by lazy { BackupImport(this) }
     override fun onCreate(savedInstanceState: Bundle?) {
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         super.onCreate(savedInstanceState)
     }
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        if (!authentication.activityResult(requestCode, resultCode)) super.onActivityResult(requestCode, resultCode, data)
+        if (!backupImport.activityResult(requestCode, resultCode, data) && !authentication.activityResult(requestCode, resultCode)) super.onActivityResult(requestCode, resultCode, data)
     }
     private fun granted(): Boolean {
         val permitted = Settings.Secure.getString(contentResolver, "enabled_notification_listeners").orEmpty()
@@ -26,6 +27,10 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.mibolsillo.app/backup")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "read") backupImport.pick(result) else result.notImplemented()
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.mibolsillo.app/security")
             .setMethodCallHandler(authentication::handle)
         val channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.mibolsillo.app/detections")
@@ -56,6 +61,7 @@ class MainActivity : FlutterActivity() {
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         authentication.dispose()
+        backupImport.dispose()
         DetectionQueue.onArrival = null
         super.cleanUpFlutterEngine(flutterEngine)
     }

@@ -85,34 +85,43 @@ Future<void> migrateEncryptedDatabase(
   if (!await File(legacy).exists()) return;
   final temporary = '$encrypted.migrating';
   await _removeFamily(temporary);
-  final source = sqlite3.open(legacy, mode: OpenMode.readOnly);
-  final copy = sqlite3.open(temporary);
   try {
-    if (copy.select('PRAGMA cipher').isEmpty) {
-      throw StateError('Encryption support is required');
+    final source = sqlite3.open(legacy, mode: OpenMode.readOnly);
+    try {
+      final copy = sqlite3.open(temporary);
+      try {
+        if (copy.select('PRAGMA cipher').isEmpty) {
+          throw StateError('Encryption support is required');
+        }
+        await source.backup(copy).drain<void>();
+        copy.execute('PRAGMA journal_mode = DELETE');
+        copy.execute('PRAGMA temp_store = MEMORY');
+        copy.execute("PRAGMA cipher = 'chacha20'");
+        copy.execute("PRAGMA rekey = '$key'");
+        _verify(copy, requireSchema: true);
+      } finally {
+        copy.close();
+      }
+    } finally {
+      source.close();
     }
-    await source.backup(copy).drain<void>();
-    copy.execute('PRAGMA journal_mode = DELETE');
-    copy.execute('PRAGMA temp_store = MEMORY');
-    copy.execute("PRAGMA cipher = 'chacha20'");
-    if (!RegExp(r'^[a-f0-9]{64}$').hasMatch(key)) {
-      throw ArgumentError('Invalid local key');
+    final check = sqlite3.open(temporary);
+    try {
+      configureEncryptedDatabase(check, key);
+      _verify(check, requireSchema: true);
+    } finally {
+      check.close();
     }
-    copy.execute("PRAGMA rekey = '$key'");
-    _verify(copy, requireSchema: true);
-  } finally {
-    copy.close();
-    source.close();
+    await File(temporary).rename(encrypted);
+  } catch (_) {
+    // All handles are closed before cleanup. Never touch the original on failure.
+    try {
+      await _removeFamily(temporary);
+    } catch (_) {
+      // Preserve the primary failure; retry also cleans interrupted temporaries.
+    }
+    rethrow;
   }
-  // Reopen with the same cipher/key before removing or renaming anything.
-  final check = sqlite3.open(temporary);
-  try {
-    configureEncryptedDatabase(check, key);
-    _verify(check, requireSchema: true);
-  } finally {
-    check.close();
-  }
-  await File(temporary).rename(encrypted);
   await _removeFamily(legacy);
   await _removeFamily(temporary);
 }

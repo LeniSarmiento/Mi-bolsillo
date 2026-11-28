@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,6 +10,9 @@ import 'package:mi_bolsillo/core/security/device_security.dart';
 import 'package:mi_bolsillo/core/security/security_gate.dart';
 import 'package:mi_bolsillo/core/routing/app_routes.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:mi_bolsillo/main.dart';
+import 'package:mi_bolsillo/app/providers.dart';
+import 'package:mi_bolsillo/data/ledger.dart';
 
 import '../support/finance_fixture.dart';
 
@@ -57,12 +62,67 @@ class _CancelledPicker extends FilePickerPlatform {
 
 void main() {
   setUpAll(() => initializeDateFormatting('es_CO'));
+  testWidgets('startup offers recovery without deleting recorded movements', (
+    tester,
+  ) async {
+    final db = await pumpFinance(tester, AppRoutes.profile);
+    await tester.runAsync(
+      () => db.customStatement(
+        "UPDATE movements SET next_due = 0, frequency = 'weekly' WHERE kind = 'baseIncome'",
+      ),
+    );
+    final before = await tester.runAsync(() => db.select(db.movements).get());
+    await tester.pumpWidget(
+      ProviderScope(
+        key: UniqueKey(),
+        overrides: [databaseProvider.overrideWithValue(db)],
+        child: const FinanceStartup(),
+      ),
+    );
+    await tester.runAsync(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+    await tester.pumpAndSettle();
+    expect(find.text('Detener repeticiones y abrir historial'), findsOneWidget);
+    expect(
+      (await tester.runAsync(() => db.select(db.movements).get()))!.length,
+      before!.length,
+    );
+    await tester.tap(find.text('Detener repeticiones y abrir historial'));
+    await tester.pump();
+    await tester.runAsync(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    });
+    await tester.pumpAndSettle();
+    expect(find.text('Detener repeticiones y abrir historial'), findsNothing);
+    await tester.runAsync(() => Ledger(db).generateDue());
+    expect(
+      (await tester.runAsync(() => db.select(db.movements).get()))!.length,
+      before.length,
+    );
+  });
   for (final fail in [false, true]) {
     testWidgets('import cleans picker cache after cancellation/failure=$fail', (
       tester,
     ) async {
       final previous = FilePickerPlatform.instance;
       final picker = _CancelledPicker(fail);
+      const channel = MethodChannel('com.mibolsillo.app/backup');
+      var reads = 0;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
+        call,
+      ) async {
+        expect(call.method, 'read');
+        reads++;
+        if (fail) throw PlatformException(code: 'backup_read');
+        return null;
+      });
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          channel,
+          null,
+        ),
+      );
       FilePickerPlatform.instance = picker;
       addTearDown(() => FilePickerPlatform.instance = previous);
       final db = await pumpFinance(tester, AppRoutes.profile);
@@ -71,6 +131,7 @@ void main() {
       await tester.tap(find.text('Restaurar copia local'));
       await tester.pumpAndSettle();
       expect(picker.cleanups, 1);
+      expect(reads, 1);
       expect(find.text('Procesando copia local…'), findsNothing);
       expect(
         await tester.runAsync(() => db.select(db.movements).get()),

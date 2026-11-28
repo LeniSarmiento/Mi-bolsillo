@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -103,6 +104,10 @@ class _BackupControlsState extends ConsumerState<BackupControls> {
 
   Future<Uint8List?> _readBackup() async {
     try {
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+        return await const MethodChannel('com.mibolsillo.app/backup')
+            .invokeMethod<Uint8List>('read');
+      }
       final files = await FilePicker.pickFiles(
         type: FileType.custom,
         allowedExtensions: ['mbk', 'json'],

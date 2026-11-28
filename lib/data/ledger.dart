@@ -29,6 +29,11 @@ DateTime nextDate(
   );
 }
 
+class RecurrenceRecoveryRequired extends FormatException {
+  const RecurrenceRecoveryRequired()
+    : super('Las repeticiones necesitan revisión.');
+}
+
 class Ledger {
   Ledger(this.db, {DateTime Function()? clock}) : now = clock ?? DateTime.now;
   final FinanceDatabase db;
@@ -44,14 +49,18 @@ class Ledger {
     final due = await (db.select(
       db.movements,
     )..where((m) => m.nextDue.isSmallerOrEqualValue(today))).get();
-    var planned = 0;
-    for (final template in due) {
-      planned += RecurrenceLimits.catchUp(
-        template.nextDue!,
-        RecurrenceFrequency.values.byName(template.frequency),
-        today,
-      );
-      RecurrenceLimits.totals(due.length, planned);
+    try {
+      var planned = 0;
+      for (final template in due) {
+        planned += RecurrenceLimits.catchUp(
+          template.nextDue!,
+          RecurrenceFrequency.values.byName(template.frequency),
+          today,
+        );
+        RecurrenceLimits.totals(due.length, planned);
+      }
+    } on FormatException {
+      throw const RecurrenceRecoveryRequired();
     }
     for (final template in due) {
       final freq = RecurrenceFrequency.values.byName(template.frequency);
@@ -84,6 +93,18 @@ class Ledger {
       await (db.update(db.movements)..where((m) => m.id.equals(template.id)))
           .write(MovementsCompanion(nextDue: Value(date)));
     }
+  });
+
+  /// Explicit recovery: keep recorded movements; stop future generation without
+  /// trying to process the invalid backlog first.
+  Future<void> pauseRecurrencesForRecovery() => db.transaction(() async {
+    await (db.update(db.movements)..where((m) => m.nextDue.isNotNull())).write(
+      MovementsCompanion(
+        frequency: const Value('none'),
+        nextDue: const Value(null),
+        updated: Value(now()),
+      ),
+    );
   });
 
   Future<List<Movement>> confirmed({required bool incomes}) async {
