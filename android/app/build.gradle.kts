@@ -19,6 +19,24 @@ val hasReleaseSigning = listOf(
     "keyPassword",
 ).all { !keystoreProperties.getProperty(it).isNullOrBlank() }
 
+val verifyReleaseSigning = tasks.register("verifyReleaseSigning") {
+    group = "verification"
+    description = "Reject release builds without an explicitly configured private signing key."
+    doLast {
+        if (!hasReleaseSigning || listOf("storePassword", "keyPassword", "keyAlias").any {
+                keystoreProperties.getProperty(it) == "CAMBIAR"
+            }) {
+            throw GradleException("Firma release pendiente: configura android/key.properties usando la plantilla y la guia de README.md. No se generara una release sin firma.")
+        }
+        if (!file(keystoreProperties.getProperty("storeFile")).isFile) {
+            throw GradleException("No se encuentra el keystore release configurado. Revisa storeFile en android/key.properties.")
+        }
+    }
+}
+tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+    dependsOn(verifyReleaseSigning)
+}
+
 android {
     namespace = "com.mibolsillo.app"
     // flutter_local_notifications 23 and AndroidX Core 1.19 require API 37.
@@ -78,6 +96,7 @@ flutter {
 }
 
 dependencies {
+    implementation("androidx.biometric:biometric:1.1.0")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     testImplementation("junit:junit:4.13.2")
 }

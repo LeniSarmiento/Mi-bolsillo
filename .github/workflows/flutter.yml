@@ -45,3 +45,12 @@ jobs:
       - name: Test Android native code
         working-directory: android
         run: ./gradlew :app:testDebugUnitTest
+      - name: Reject release without signing configuration
+        working-directory: android
+        shell: bash
+        run: |
+          if ./gradlew :app:preReleaseBuild > release-signing-check.log 2>&1; then
+            echo "Release unexpectedly accepted missing signing configuration"
+            exit 1
+          fi
+          python3 -c "from pathlib import Path; assert 'Firma release pendiente:' in Path('release-signing-check.log').read_text(), 'Release failed for a reason other than the signing guard'"

@@ -20,6 +20,52 @@ flutter build apk --debug
 
 El APK debug se genera en `build/app/outputs/flutter-apk/app-debug.apk`. La versión release nunca usa la clave de depuración. Para firmarla, copia `android/key.properties.example` como `android/key.properties`, crea un keystore de carga y completa sus cuatro valores. El archivo real y los keystores están excluidos de Git.
 
+## Firma de producción (Android)
+
+Los builds `release` de APK y AAB exigen firma explícita. `preReleaseBuild` ejecuta `verifyReleaseSigning` y falla con una explicación si falta `android/key.properties`, quedan marcadores `CAMBIAR` o no existe el keystore. Los builds debug y las pruebas no requieren una clave de producción.
+
+Genera una **clave de carga** una sola vez, fuera del repositorio. En PowerShell, desde la raíz del proyecto y con Android Studio instalado:
+
+```powershell
+$signingDirectory = Join-Path $env:USERPROFILE '.android-keys'
+New-Item -ItemType Directory -Force -Path $signingDirectory | Out-Null
+$uploadKeystore = Join-Path $signingDirectory 'mi-bolsillo-upload.jks'
+& 'C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe' -genkeypair -v -keystore $uploadKeystore -storetype JKS -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+if (!(Test-Path 'android/key.properties')) {
+    Copy-Item 'android/key.properties.example' 'android/key.properties'
+}
+```
+
+`keytool` solicita las contraseñas y los datos del certificado de forma interactiva: no las incluyas en comandos ni en el historial de la terminal. Si ya tienes una clave para esta aplicación, utiliza esa clave; no generes otra para cada versión. Conserva una copia privada de la clave y sus contraseñas.
+
+Completa `storeFile`, `storePassword`, `keyAlias` y `keyPassword` en `android/key.properties`. Usa la ruta absoluta al `.jks` con barras `/` y sin comillas. La plantilla contiene solo marcadores; no se copia ni se completa automáticamente. Comprueba que Git ignora los secretos:
+
+```powershell
+git check-ignore android/key.properties
+flutter build appbundle --release
+flutter build apk --release
+```
+
+El AAB para Google Play se genera en `build/app/outputs/bundle/release/app-release.aab`; el APK firmado en `build/app/outputs/flutter-apk/app-release.apk`. Verifica sus firmas antes de distribuir:
+
+```powershell
+& 'C:\Program Files\Android\Android Studio\jbr\bin\jarsigner.exe' -verify -verbose -certs 'build/app/outputs/bundle/release/app-release.aab'
+# Sustituye <version> por la versión instalada de Android Build Tools.
+& "$env:LOCALAPPDATA\Android\Sdk\build-tools\<version>\apksigner.bat" verify --verbose --print-certs 'build/app/outputs/flutter-apk/app-release.apk'
+```
+
+En Google Play App Signing, la clave de carga firma el AAB que envías; Google administra la clave que firma la aplicación distribuida. Para actualizar una instalación directa del APK se debe conservar su clave de firma. La guía no crea credenciales ni publica la aplicación. Referencias: [firma de apps Android](https://developer.android.com/studio/publish/app-signing) y [publicar Flutter en Android](https://docs.flutter.dev/deployment/android).
+
+## Configuración local y APIs Android
+
+`.vscode/` y `devtools_options.yaml` son configuración local ignorada por Git; se conservan en el equipo. Se retiró `ANTIGRAVITY_UI_INTEGRATION.md` porque era una instrucción histórica de integración ya completada sobre ramas antiguas.
+
+`MainActivity` hereda de `FlutterFragmentActivity`. Los contratos `GetContent` y `StartActivityForResult` registran sus launchers en un orden estable antes de `onCreate`; ya no se sobrescribe `onActivityResult` ni se llama a `startActivityForResult` en el código de la app. Cancelar el selector devuelve `null`; destruir la actividad cierra la lectura pendiente y resuelve la llamada sin importar datos. Un resultado recuperado tras recreación sin una solicitud Flutter viva se ignora y requiere reintentar.
+
+En Android 11 o superior se usa `androidx.biometric.BiometricPrompt` con biometría fuerte o credencial del dispositivo. En Android 10 o inferior se conserva la confirmación de PIN/patrón/contraseña mediante el launcher: la combinación fuerte + credencial no está soportada por AndroidX en esas versiones. La única API legacy conservada es la fábrica del intent de Keyguard para esa compatibilidad, no el mecanismo de lanzamiento. Se mantiene `FLAG_SECURE`, la lectura limitada de respaldos y el cierre seguro ante cancelación. Referencias: [Activity Result APIs](https://developer.android.com/training/basics/intents/result) y [autenticación biométrica](https://developer.android.com/identity/sign-in/biometric-auth).
+
+Antes de distribuir, comprobar en Android 10 y Android 11 o superior: aceptar/cancelar autenticación, regresar del selector con y sin archivo, enviar la app a segundo plano, destruir/recrear la actividad durante esos flujos y revocar el acceso a documentos. Compilar y pasar las pruebas unitarias no sustituye esas pruebas del sistema operativo.
+
 ## Datos y reglas
 
 - `lib/data/finance_database.dart` define el esquema Drift. La versión 1 contiene categorías, movimientos, presupuestos y preferencias. La migración 1 → 2 agrega una tabla de huellas de detección y la 2 → 3 agrega recibos idempotentes para alertas de presupuesto. Las instalaciones nuevas siembran las categorías de gasto, ingresos adicionales y salario.

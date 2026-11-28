@@ -4,18 +4,25 @@ import android.app.Activity
 import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
-import android.hardware.biometrics.BiometricManager
-import android.hardware.biometrics.BiometricPrompt
 import android.os.Build
-import android.os.CancellationSignal
 import android.provider.Settings
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
 import io.flutter.plugin.common.MethodChannel
 
-internal class DeviceAuthentication(private val activity: Activity) {
+internal class DeviceAuthentication(private val activity: FragmentActivity) {
     private var pending: MethodChannel.Result? = null
-    private var cancellation: CancellationSignal? = null
+    private var prompt: BiometricPrompt? = null
+    private var disposed = false
+    private val credentialLauncher = activity.registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result -> finish(result.resultCode == Activity.RESULT_OK) }
     private val keyguard get() = activity.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
     fun handle(call: io.flutter.plugin.common.MethodCall, result: MethodChannel.Result) {
+        if (disposed) { result.error("security_unavailable", "Actividad cerrada", null); return }
         try {
             when (call.method) {
                 "configured" -> result.success(keyguard.isDeviceSecure)
@@ -25,7 +32,7 @@ internal class DeviceAuthentication(private val activity: Activity) {
                 else -> result.notImplemented()
             }
         } catch (_: Exception) {
-            pending = null
+            if (pending === result) pending = null
             result.error("security_unavailable", "No se pudo verificar la seguridad del dispositivo", null)
         }
     }
@@ -33,31 +40,39 @@ internal class DeviceAuthentication(private val activity: Activity) {
         if (pending != null || !keyguard.isDeviceSecure) { result.success(false); return }
         pending = result
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            cancellation = CancellationSignal()
-            BiometricPrompt.Builder(activity)
+            val current = result
+            prompt = BiometricPrompt(activity, ContextCompat.getMainExecutor(activity),
+                object : BiometricPrompt.AuthenticationCallback() {
+                    override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                        if (pending === current && !disposed) finish(true)
+                    }
+                    override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                        if (pending === current) finish(false)
+                    }
+                })
+            prompt!!.authenticate(BiometricPrompt.PromptInfo.Builder()
                 .setTitle("Mi Bolsillo").setSubtitle(reason)
                 .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL)
-                .build().authenticate(cancellation!!, activity.mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
-                    override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) { finish(true) }
-                    override fun onAuthenticationError(errorCode: Int, errString: CharSequence) { finish(false) }
-                })
+                .build())
         } else {
+            // AndroidX does not support STRONG | DEVICE_CREDENTIAL below API 30.
+            // Retain the existing credential-only policy; only the intent factory
+            // is legacy, its launch/result dispatch now uses AndroidX.
             @Suppress("DEPRECATION")
             val intent = keyguard.createConfirmDeviceCredentialIntent("Mi Bolsillo", reason)
-            if (intent == null) finish(false) else activity.startActivityForResult(intent, REQUEST)
+            if (intent == null) finish(false) else credentialLauncher.launch(intent)
         }
-    }
-    fun activityResult(request: Int, result: Int): Boolean {
-        if (request != REQUEST) return false
-        finish(result == Activity.RESULT_OK)
-        return true
     }
     private fun finish(accepted: Boolean) {
         val result = pending
         pending = null
-        cancellation = null
+        prompt = null
         result?.success(accepted)
     }
-    fun dispose() { cancellation?.cancel(); finish(false) }
-    companion object { private const val REQUEST = 8274 }
+    fun dispose() {
+        disposed = true
+        prompt?.cancelAuthentication()
+        finish(false)
+        credentialLauncher.unregister()
+    }
 }

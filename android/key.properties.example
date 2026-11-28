@@ -1,4 +1,6 @@
-# Copia este archivo como key.properties y no lo subas al repositorio.
+# Copy to android/key.properties; never commit real passwords or keys.
+# Use an absolute path with forward slashes. Generate the key as in README.md.
+# For Google Play App Signing this is the upload key, not Google's app signing key.
 storeFile=C:/ruta/privada/mi-bolsillo-upload.jks
 storePassword=CAMBIAR
 keyAlias=upload
