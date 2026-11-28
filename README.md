@@ -4,7 +4,7 @@ Aplicación Flutter de finanzas personales con una moneda por perfil y 155 moned
 
 ## Ejecutar
 
-Probado con Flutter 3.50.1 y Dart 3.14.0. Selección de moneda en `feature/currency-selection`:
+Probado con Flutter 3.50.1 y Dart 3.14.0. La rama principal es `main`; los cambios se desarrollan en ramas `feature/*`:
 
 ```sh
 flutter pub get

@@ -97,10 +97,6 @@ class AutoDetectionScreen extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        if (!isCop)
-                          const Text(
-                            'La detección automática admite solo COP y las aplicaciones colombianas indicadas. Para tu moneda registra los gastos manualmente.',
-                          ),
                         if (state.errorMessage != null) ...[
                           InlineErrorBanner(
                             message: state.errorMessage!,
@@ -131,7 +127,9 @@ class AutoDetectionScreen extends ConsumerWidget {
                                 const SizedBox(width: AppSpacing.sm),
                                 Expanded(
                                   child: Text(
-                                    kIsWeb
+                                    !isCop
+                                        ? 'La detección automática de notificaciones bancarias está disponible únicamente cuando la moneda del perfil es Peso colombiano (COP). Para tu moneda, registra los gastos manualmente.'
+                                        : kIsWeb
                                         ? 'La detección automática está disponible en Android. En la versión web puedes registrar tus gastos e ingresos manualmente.'
                                         : 'La detección automática está disponible únicamente en Android.',
                                     style: theme.textTheme.bodyMedium?.copyWith(
@@ -147,13 +145,15 @@ class AutoDetectionScreen extends ConsumerWidget {
                         ],
                         Card(
                           child: SwitchListTile(
-                            value: state.isEnabled,
+                            value: supported && state.isEnabled,
                             onChanged: !supported || state.isSaving
                                 ? null
                                 : (val) => _change(context, ref, val),
                             title: const Text('Detección activa'),
                             subtitle: Text(
-                              !supported
+                              !isCop
+                                  ? 'No disponible para la moneda de tu perfil'
+                                  : !supported
                                   ? 'Disponible únicamente en Android'
                                   : state.isEnabled
                                   ? 'Identifica pagos en tu teléfono antes de guardarlos.'
@@ -270,7 +270,7 @@ class AutoDetectionScreen extends ConsumerWidget {
                                 subtitle: Text(app.$2),
                                 trailing: Icon(
                                   Icons.check_circle_rounded,
-                                  color: state.isEnabled
+                                  color: supported && state.isEnabled
                                       ? semantic.income
                                       : semantic.mutedText,
                                 ),
