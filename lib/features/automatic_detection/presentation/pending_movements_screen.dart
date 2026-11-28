@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:mi_bolsillo/core/formatting/cop_formatter.dart';
+import 'package:mi_bolsillo/core/currency/money.dart';
 import 'package:mi_bolsillo/core/formatting/date_formatter.dart';
 import 'package:mi_bolsillo/core/routing/app_routes.dart';
 import 'package:mi_bolsillo/core/theme/app_colors.dart';
@@ -59,29 +59,32 @@ class PendingMovementsScreen extends ConsumerWidget {
                   TextFormField(
                     initialValue: merchant,
                     textInputAction: TextInputAction.next,
-                    decoration: const InputDecoration(labelText: 'Comercio'),
+                    decoration: InputDecoration(labelText: 'Comercio'),
                     onChanged: (s) => merchant = s.trim(),
                     validator: (_) =>
                         merchant.isEmpty ? 'Ingresa el comercio' : null,
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   TextFormField(
-                    initialValue: CopFormatter.formatDigits(amount),
-                    decoration: const InputDecoration(
-                      labelText: 'Monto en COP',
-                      prefixText: '\$ ',
-                      suffixText: 'COP',
+                    initialValue: Money.of(context).formatDigits(amount),
+                    decoration: InputDecoration(
+                      labelText: 'Monto en ${Money.of(context).code}',
+                      prefixText: '${Money.of(context).symbol} ',
+                      suffixText: Money.of(context).code,
                     ),
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [CopFormatter.inputFormatter],
-                    onChanged: (s) => amount = CopFormatter.parseDigits(s) ?? 0,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    inputFormatters: [Money.of(context).inputFormatter],
+                    onChanged: (s) =>
+                        amount = Money.of(context).parseDigits(s) ?? 0,
                     validator: (_) =>
                         amount <= 0 ? 'Ingresa un monto válido' : null,
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   DropdownButtonFormField<String>(
                     initialValue: category,
-                    decoration: const InputDecoration(labelText: 'Categoría'),
+                    decoration: InputDecoration(labelText: 'Categoría'),
                     items: ExpenseCategory.values
                         .map(
                           (c) => DropdownMenuItem(
@@ -398,7 +401,7 @@ class PendingMovementsScreen extends ConsumerWidget {
                                                           context,
                                                           title: '¿Descartar movimiento?',
                                                           description:
-                                                              'Se descartará la notificación de "${item.merchant}" (${CopFormatter.format(item.amountCop)}).',
+                                                              'Se descartará la notificación de "${item.merchant}" (${Money.of(context).format(item.amountCop)}).',
                                                           confirmLabel:
                                                               'Descartar',
                                                         );

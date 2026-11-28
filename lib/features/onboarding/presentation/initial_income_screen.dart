@@ -1,7 +1,10 @@
+import '../../../core/currency/app_currency.dart';
+import '../../../core/currency/currency_picker.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:mi_bolsillo/core/formatting/cop_formatter.dart';
+import 'package:mi_bolsillo/core/currency/money.dart';
 import 'package:mi_bolsillo/core/routing/app_routes.dart';
 import 'package:mi_bolsillo/core/theme/app_colors.dart';
 import 'package:mi_bolsillo/core/theme/app_spacing.dart';
@@ -27,12 +30,16 @@ class _InitialIncomeScreenState extends ConsumerState<InitialIncomeScreen> {
   bool _userEdited = false;
   String? _formError;
   bool _saving = false;
+  String _currency = 'COP';
+  Money get _money => Money(AppCurrency.byCode(_currency));
 
   Future<void> _saveOnce() async {
     if (_saving) return;
     setState(() => _saving = true);
     try {
       await _submit();
+    } on FormatException catch (error) {
+      if (mounted) setState(() => _formError = error.message);
     } catch (_) {
       if (mounted) {
         setState(
@@ -49,9 +56,10 @@ class _InitialIncomeScreenState extends ConsumerState<InitialIncomeScreen> {
   void initState() {
     super.initState();
     final initial = ref.read(settingsControllerProvider);
+    _currency = initial.currencyCode;
     _amountController = TextEditingController(
       text: initial.monthlyIncomeCop > 0
-          ? CopFormatter.formatDigits(initial.monthlyIncomeCop)
+          ? _money.formatDigits(initial.monthlyIncomeCop)
           : '',
     );
     _payFrequency = initial.payFrequency;
@@ -64,7 +72,7 @@ class _InitialIncomeScreenState extends ConsumerState<InitialIncomeScreen> {
     super.dispose();
   }
 
-  int? get _parsedAmount => CopFormatter.parseDigits(_amountController.text);
+  int? get _parsedAmount => _money.parseDigits(_amountController.text);
 
   Future<void> _submit() async {
     final amount = _parsedAmount;
@@ -72,26 +80,28 @@ class _InitialIncomeScreenState extends ConsumerState<InitialIncomeScreen> {
         amount == null ||
         amount < 0) {
       setState(() {
-        _formError = 'Ingresa un ingreso mensual válido en pesos colombianos.';
+        _formError = 'Ingresa un ingreso mensual válido en tu moneda.';
       });
       return;
     }
 
+    final router = GoRouter.of(context);
     setState(() => _formError = null);
     await ref
         .read(settingsControllerProvider.notifier)
         .completeOnboarding(
           monthlyIncomeCop: amount,
+          currencyCode: _currency,
           payFrequency: _payFrequency,
           autoRepeatBaseIncome: _autoRepeat,
         );
 
+    router.go(AppRoutes.dashboard);
     if (!mounted) return;
     AppSnackbar.showSuccess(
       context,
-      'Ingreso mensual guardado: ${CopFormatter.format(amount)}',
+      'Ingreso mensual guardado: ${_money.format(amount)}',
     );
-    context.go(AppRoutes.dashboard);
   }
 
   @override
@@ -102,9 +112,7 @@ class _InitialIncomeScreenState extends ConsumerState<InitialIncomeScreen> {
           next.monthlyIncomeCop > 0 &&
           _amountController.text.isEmpty) {
         setState(() {
-          _amountController.text = CopFormatter.formatDigits(
-            next.monthlyIncomeCop,
-          );
+          _amountController.text = _money.formatDigits(next.monthlyIncomeCop);
           _payFrequency = next.payFrequency;
           _autoRepeat = next.autoRepeatBaseIncome;
         });
@@ -169,20 +177,50 @@ class _InitialIncomeScreenState extends ConsumerState<InitialIncomeScreen> {
                       FormErrorBanner(message: _formError!),
                     ],
                     const SizedBox(height: AppSpacing.lg),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Moneda de tu país'),
+                      subtitle: Text(AppCurrency.byCode(_currency).label),
+                      trailing: const Icon(Icons.expand_more),
+                      onTap: _saving
+                          ? null
+                          : () async {
+                              final code = await pickCurrency(
+                                context,
+                                _currency,
+                              );
+                              if (code == null ||
+                                  code == _currency ||
+                                  !mounted) {
+                                return;
+                              }
+                              setState(() {
+                                _currency = code;
+                                _amountController.clear();
+                                _userEdited = true;
+                              });
+                            },
+                    ),
+                    const Text(
+                      'Una moneda por perfil. No hay conversión de divisas. Usa punto para miles y coma para decimales. La moneda queda fija al registrar movimientos o presupuestos.',
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
                     TextFormField(
                       controller: _amountController,
                       enabled: !_saving,
-                      keyboardType: TextInputType.number,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
                       textInputAction: TextInputAction.done,
                       scrollPadding: const EdgeInsets.only(bottom: 120),
-                      inputFormatters: [CopFormatter.inputFormatter],
+                      inputFormatters: [_money.inputFormatter],
                       style: theme.textTheme.headlineMedium,
                       onChanged: (_) => setState(() => _userEdited = true),
                       decoration: InputDecoration(
-                        labelText: 'Ingreso mensual base (COP)',
+                        labelText: 'Ingreso mensual base (${_money.code})',
                         hintText: '2.400.000',
-                        prefixText: '\$ ',
-                        suffixText: 'COP',
+                        prefixText: '${_money.symbol} ',
+                        suffixText: _money.code,
                         suffixIcon: IconButton(
                           tooltip: 'Limpiar monto',
                           onPressed: _saving
@@ -195,9 +233,9 @@ class _InitialIncomeScreenState extends ConsumerState<InitialIncomeScreen> {
                         ),
                       ),
                       validator: (value) {
-                        final parsed = CopFormatter.parseDigits(value ?? '');
+                        final parsed = _money.parseDigits(value ?? '');
                         if (parsed == null || parsed < 0) {
-                          return 'Usa pesos enteros, por ejemplo 1.250 o 0';
+                          return 'Usa punto para miles y coma para decimales';
                         }
                         return null;
                       },
@@ -217,7 +255,7 @@ class _InitialIncomeScreenState extends ConsumerState<InitialIncomeScreen> {
                           const SizedBox(width: AppSpacing.xs),
                           Expanded(
                             child: Text(
-                              'Ritmo estimado disponible: ~${CopFormatter.format(dailyEstimate)} / día',
+                              'Ritmo estimado disponible: ~${_money.format(dailyEstimate)} / día',
                               style: theme.textTheme.bodyMedium?.copyWith(
                                 color: semantic.income,
                                 fontWeight: FontWeight.w600,

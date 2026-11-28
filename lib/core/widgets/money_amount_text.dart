@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:mi_bolsillo/core/formatting/cop_formatter.dart';
+import 'package:mi_bolsillo/core/currency/money.dart';
 import 'package:mi_bolsillo/core/theme/app_colors.dart';
 
 /// Displays COP monetary values with double-coded icon + sign + semantic color.
@@ -30,7 +30,7 @@ class MoneyAmountText extends StatelessWidget {
         : Icons.arrow_downward_rounded;
     final formatted = hidden
         ? '\$ ••••••'
-        : CopFormatter.formatSigned(
+        : Money.of(context).formatSigned(
             amountCop,
             isPositive: isIncome,
             includeCurrency: showCurrency,
@@ -38,8 +38,8 @@ class MoneyAmountText extends StatelessWidget {
     final semanticLabel = hidden
         ? 'Monto oculto'
         : isIncome
-        ? 'Ingreso de ${CopFormatter.format(amountCop)}'
-        : 'Gasto de ${CopFormatter.format(amountCop)}';
+        ? 'Ingreso de ${Money.of(context).format(amountCop)}'
+        : 'Gasto de ${Money.of(context).format(amountCop)}';
 
     final effectiveStyle = (style ?? Theme.of(context).textTheme.titleSmall)!
         .copyWith(color: color, fontWeight: FontWeight.w700);

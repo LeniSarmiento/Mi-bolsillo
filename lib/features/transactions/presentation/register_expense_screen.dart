@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:mi_bolsillo/core/formatting/cop_formatter.dart';
+import 'package:mi_bolsillo/core/currency/money.dart';
 import 'package:mi_bolsillo/core/formatting/date_formatter.dart';
 import 'package:mi_bolsillo/core/routing/app_routes.dart';
 import 'package:mi_bolsillo/core/theme/app_spacing.dart';
@@ -70,7 +70,7 @@ class _RegisterExpenseScreenState extends ConsumerState<RegisterExpenseScreen> {
     super.initState();
     final tx = widget.existingTransaction;
     _amountController = TextEditingController(
-      text: tx != null ? CopFormatter.formatDigits(tx.amountCop) : '',
+      text: tx != null ? Money.of(context).formatDigits(tx.amountCop) : '',
     );
     _descriptionController = TextEditingController(text: tx?.description ?? '');
     _noteController = TextEditingController(text: tx?.note ?? '');
@@ -127,14 +127,14 @@ class _RegisterExpenseScreenState extends ConsumerState<RegisterExpenseScreen> {
       );
       return;
     }
-    final amount = CopFormatter.parseDigits(_amountController.text);
+    final amount = Money.of(context).parseDigits(_amountController.text);
     final description = _descriptionController.text.trim();
     if (!(_formKey.currentState?.validate() ?? false) ||
         amount == null ||
         amount <= 0 ||
         description.isEmpty) {
       setState(() {
-        _formError = 'Completa un monto válido en COP y una descripción.';
+        _formError = 'Completa un monto válido en tu moneda y una descripción.';
       });
       return;
     }
@@ -174,7 +174,7 @@ class _RegisterExpenseScreenState extends ConsumerState<RegisterExpenseScreen> {
           ? 'Próximas repeticiones actualizadas'
           : _isEditing
           ? 'Movimiento actualizado correctamente'
-          : 'Gasto guardado correctamente (${CopFormatter.format(amount)})',
+          : 'Gasto guardado correctamente (${Money.of(context).format(amount)})',
     );
     context.pop();
   }
@@ -216,7 +216,8 @@ class _RegisterExpenseScreenState extends ConsumerState<RegisterExpenseScreen> {
     final isBusy =
         _saving ||
         ref.watch(transactionsControllerProvider.select((s) => s.isSaving));
-    final enteredAmount = CopFormatter.parseDigits(_amountController.text) ?? 0;
+    final enteredAmount =
+        Money.of(context).parseDigits(_amountController.text) ?? 0;
     final projectedAvailable = previewExpenseBalance(
       availableCop: summary.availableCop,
       amountCop: enteredAmount,
@@ -296,22 +297,26 @@ class _RegisterExpenseScreenState extends ConsumerState<RegisterExpenseScreen> {
                     TextFormField(
                       controller: _amountController,
                       enabled: !isBusy,
-                      keyboardType: TextInputType.number,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
                       textInputAction: TextInputAction.next,
                       scrollPadding: const EdgeInsets.only(bottom: 120),
-                      inputFormatters: [CopFormatter.inputFormatter],
+                      inputFormatters: [Money.of(context).inputFormatter],
                       style: theme.textTheme.headlineMedium,
                       onChanged: (_) => setState(() {}),
-                      decoration: const InputDecoration(
-                        labelText: 'Monto del gasto (COP)',
+                      decoration: InputDecoration(
+                        labelText:
+                            'Monto del gasto (${Money.of(context).code})',
                         hintText: '45.000',
-                        prefixText: '\$ ',
-                        suffixText: 'COP',
+                        prefixText: '${Money.of(context).symbol} ',
+                        suffixText: Money.of(context).code,
                       ),
                       validator: (value) {
-                        final parsed = CopFormatter.parseDigits(value ?? '');
+                        final parsed = Money.of(context)
+                            .parseDigits(value ?? '');
                         if (parsed == null || parsed <= 0) {
-                          return 'Ingresa un monto mayor a \$0 COP';
+                          return 'Ingresa un monto mayor a cero';
                         }
                         return null;
                       },
@@ -320,7 +325,7 @@ class _RegisterExpenseScreenState extends ConsumerState<RegisterExpenseScreen> {
                     Text(
                       widget.futureOnly
                           ? 'Esta programación no cambia el disponible de hoy.'
-                          : 'Disponible estimado después del gasto: ${CopFormatter.format(projectedAvailable)}',
+                          : 'Disponible estimado después del gasto: ${Money.of(context).format(projectedAvailable)}',
                       style: theme.textTheme.bodyMedium?.copyWith(
                         fontWeight: FontWeight.w600,
                         color: projectedAvailable < 0
@@ -335,7 +340,7 @@ class _RegisterExpenseScreenState extends ConsumerState<RegisterExpenseScreen> {
                       textCapitalization: TextCapitalization.sentences,
                       textInputAction: TextInputAction.next,
                       scrollPadding: const EdgeInsets.only(bottom: 120),
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: 'Descripción',
                         hintText: 'Ej. Almuerzo ejecutivo',
                       ),
@@ -428,7 +433,7 @@ class _RegisterExpenseScreenState extends ConsumerState<RegisterExpenseScreen> {
                       enabled: !isBusy,
                       maxLines: 2,
                       scrollPadding: const EdgeInsets.only(bottom: 120),
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: 'Nota opcional',
                         hintText: 'Detalles adicionales...',
                       ),

@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:mi_bolsillo/core/formatting/cop_formatter.dart';
+import 'package:mi_bolsillo/core/currency/money.dart';
 import 'package:mi_bolsillo/core/theme/app_colors.dart';
 import 'package:mi_bolsillo/core/theme/app_spacing.dart';
 import 'package:mi_bolsillo/core/widgets/app_snackbar.dart';
@@ -53,8 +53,12 @@ class _CreateBudgetScreenState extends ConsumerState<CreateBudgetScreen> {
   void initState() {
     super.initState();
     final b = widget.existing;
+    if (b == null && Money.of(context).code != 'COP') {
+      _limitController.text = Money.of(context)
+          .formatDigits(600 * Money.of(context).scale);
+    }
     if (b != null) {
-      _limitController.text = CopFormatter.formatDigits(b.limitCop);
+      _limitController.text = Money.of(context).formatDigits(b.limitCop);
       _selectedCategory = b.category;
       _period = b.period;
       _alert80 = b.alertAt80;
@@ -69,18 +73,19 @@ class _CreateBudgetScreenState extends ConsumerState<CreateBudgetScreen> {
   }
 
   void _addQuick(int deltaCop) {
-    final current = CopFormatter.parseDigits(_limitController.text) ?? 0;
-    _limitController.text = CopFormatter.formatDigits(current + deltaCop);
+    final current = Money.of(context).parseDigits(_limitController.text) ?? 0;
+    _limitController.text = Money.of(context)
+        .formatDigits(current + deltaCop * Money.of(context).scale);
     setState(() {});
   }
 
   Future<void> _saveBudget() async {
-    final limit = CopFormatter.parseDigits(_limitController.text);
+    final limit = Money.of(context).parseDigits(_limitController.text);
     if (!(_formKey.currentState?.validate() ?? false) ||
         limit == null ||
         limit <= 0) {
       setState(() {
-        _formError = 'Ingresa un límite válido en pesos colombianos.';
+        _formError = 'Ingresa un límite válido en tu moneda.';
       });
       return;
     }
@@ -100,7 +105,7 @@ class _CreateBudgetScreenState extends ConsumerState<CreateBudgetScreen> {
     if (!mounted) return;
     AppSnackbar.showSuccess(
       context,
-      'Presupuesto de $_selectedCategory guardado (${CopFormatter.format(limit)})',
+      'Presupuesto de $_selectedCategory guardado (${Money.of(context).format(limit)})',
     );
     context.pop();
   }
@@ -112,7 +117,7 @@ class _CreateBudgetScreenState extends ConsumerState<CreateBudgetScreen> {
     final isBusy =
         _saving ||
         ref.watch(budgetsControllerProvider.select((s) => s.isSaving));
-    final limit = CopFormatter.parseDigits(_limitController.text) ?? 0;
+    final limit = Money.of(context).parseDigits(_limitController.text) ?? 0;
     final dailyLimit = limit > 0 ? limit ~/ _period.days : 0;
 
     return Scaffold(
@@ -182,21 +187,24 @@ class _CreateBudgetScreenState extends ConsumerState<CreateBudgetScreen> {
                     TextFormField(
                       controller: _limitController,
                       enabled: !isBusy,
-                      keyboardType: TextInputType.number,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
                       textInputAction: TextInputAction.done,
                       scrollPadding: const EdgeInsets.only(bottom: 120),
-                      inputFormatters: [CopFormatter.inputFormatter],
+                      inputFormatters: [Money.of(context).inputFormatter],
                       style: theme.textTheme.headlineMedium,
                       onChanged: (_) => setState(() {}),
-                      decoration: const InputDecoration(
-                        labelText: 'Límite máximo (COP)',
-                        prefixText: '\$ ',
-                        suffixText: 'COP',
+                      decoration: InputDecoration(
+                        labelText: 'Límite máximo (${Money.of(context).code})',
+                        prefixText: '${Money.of(context).symbol} ',
+                        suffixText: Money.of(context).code,
                       ),
                       validator: (value) {
-                        final parsed = CopFormatter.parseDigits(value ?? '');
+                        final parsed = Money.of(context)
+                            .parseDigits(value ?? '');
                         if (parsed == null || parsed <= 0) {
-                          return 'Ingresa un límite mayor a \$0 COP';
+                          return 'Ingresa un límite mayor a cero';
                         }
                         return null;
                       },
@@ -207,16 +215,40 @@ class _CreateBudgetScreenState extends ConsumerState<CreateBudgetScreen> {
                       runSpacing: AppSpacing.xs,
                       children: [
                         ActionChip(
-                          label: const Text('+ \$200.000'),
-                          onPressed: isBusy ? null : () => _addQuick(200000),
+                          label: Text(
+                            '+ ${Money.of(context).format((Money.of(context).code == 'COP' ? 200000 : 200) * Money.of(context).scale)}',
+                          ),
+                          onPressed: isBusy
+                              ? null
+                              : () => _addQuick(
+                                  Money.of(context).code == 'COP'
+                                      ? 200000
+                                      : 200,
+                                ),
                         ),
                         ActionChip(
-                          label: const Text('+ \$500.000'),
-                          onPressed: isBusy ? null : () => _addQuick(500000),
+                          label: Text(
+                            '+ ${Money.of(context).format((Money.of(context).code == 'COP' ? 500000 : 500) * Money.of(context).scale)}',
+                          ),
+                          onPressed: isBusy
+                              ? null
+                              : () => _addQuick(
+                                  Money.of(context).code == 'COP'
+                                      ? 500000
+                                      : 500,
+                                ),
                         ),
                         ActionChip(
-                          label: const Text('+ \$1.000.000'),
-                          onPressed: isBusy ? null : () => _addQuick(1000000),
+                          label: Text(
+                            '+ ${Money.of(context).format((Money.of(context).code == 'COP' ? 1000000 : 1000) * Money.of(context).scale)}',
+                          ),
+                          onPressed: isBusy
+                              ? null
+                              : () => _addQuick(
+                                  Money.of(context).code == 'COP'
+                                      ? 1000000
+                                      : 1000,
+                                ),
                         ),
                       ],
                     ),
@@ -235,7 +267,7 @@ class _CreateBudgetScreenState extends ConsumerState<CreateBudgetScreen> {
                           const SizedBox(width: AppSpacing.xs),
                           Expanded(
                             child: Text(
-                              'Tu límite diario será ~${CopFormatter.format(dailyLimit)} / día (${_period.days} días).',
+                              'Tu límite diario será ~${Money.of(context).format(dailyLimit)} / día (${_period.days} días).',
                               style: theme.textTheme.bodyMedium?.copyWith(
                                 color: semantic.income,
                                 fontWeight: FontWeight.w600,

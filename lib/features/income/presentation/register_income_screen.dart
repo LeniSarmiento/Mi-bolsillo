@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:mi_bolsillo/core/formatting/cop_formatter.dart';
+import 'package:mi_bolsillo/core/currency/money.dart';
 import 'package:mi_bolsillo/core/formatting/date_formatter.dart';
 import 'package:mi_bolsillo/core/theme/app_colors.dart';
 import 'package:mi_bolsillo/core/theme/app_spacing.dart';
@@ -73,7 +73,7 @@ class _RegisterIncomeScreenState extends ConsumerState<RegisterIncomeScreen> {
     final existing = widget.existingIncome;
     _amountController = TextEditingController(
       text: existing != null
-          ? CopFormatter.formatDigits(existing.amountCop)
+          ? Money.of(context).formatDigits(existing.amountCop)
           : '',
     );
     _reasonController = TextEditingController(text: existing?.reason ?? '');
@@ -101,9 +101,9 @@ class _RegisterIncomeScreenState extends ConsumerState<RegisterIncomeScreen> {
   }
 
   void _addQuickAmount(int deltaCop) {
-    final current = CopFormatter.parseDigits(_amountController.text) ?? 0;
-    final updated = current + deltaCop;
-    _amountController.text = CopFormatter.formatDigits(updated);
+    final current = Money.of(context).parseDigits(_amountController.text) ?? 0;
+    final updated = current + deltaCop * Money.of(context).scale;
+    _amountController.text = Money.of(context).formatDigits(updated);
     setState(() {});
   }
 
@@ -137,14 +137,15 @@ class _RegisterIncomeScreenState extends ConsumerState<RegisterIncomeScreen> {
       );
       return;
     }
-    final amount = CopFormatter.parseDigits(_amountController.text);
+    final amount = Money.of(context).parseDigits(_amountController.text);
     final reason = _reasonController.text.trim();
     if (!(_formKey.currentState?.validate() ?? false) ||
         amount == null ||
         amount <= 0 ||
         reason.isEmpty) {
       setState(() {
-        _formError = 'Ingresa un monto válido en COP y el motivo del ingreso.';
+        _formError =
+            'Ingresa un monto válido en tu moneda y el motivo del ingreso.';
       });
       return;
     }
@@ -187,7 +188,7 @@ class _RegisterIncomeScreenState extends ConsumerState<RegisterIncomeScreen> {
           ? 'Próximas repeticiones actualizadas'
           : _isEditing
           ? 'Ingreso adicional actualizado correctamente'
-          : 'Ingreso adicional guardado correctamente (+${CopFormatter.format(amount)})',
+          : 'Ingreso adicional guardado correctamente (+${Money.of(context).format(amount)})',
     );
     context.pop();
   }
@@ -265,22 +266,25 @@ class _RegisterIncomeScreenState extends ConsumerState<RegisterIncomeScreen> {
                     TextFormField(
                       controller: _amountController,
                       enabled: !isBusy,
-                      keyboardType: TextInputType.number,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
                       textInputAction: TextInputAction.next,
                       scrollPadding: const EdgeInsets.only(bottom: 120),
-                      inputFormatters: [CopFormatter.inputFormatter],
+                      inputFormatters: [Money.of(context).inputFormatter],
                       style: theme.textTheme.headlineMedium,
                       onChanged: (_) => setState(() {}),
-                      decoration: const InputDecoration(
-                        labelText: 'Monto recibido (COP)',
+                      decoration: InputDecoration(
+                        labelText: 'Monto recibido (${Money.of(context).code})',
                         hintText: '350.000',
-                        prefixText: '\$ ',
-                        suffixText: 'COP',
+                        prefixText: '${Money.of(context).symbol} ',
+                        suffixText: Money.of(context).code,
                       ),
                       validator: (value) {
-                        final parsed = CopFormatter.parseDigits(value ?? '');
+                        final parsed = Money.of(context)
+                            .parseDigits(value ?? '');
                         if (parsed == null || parsed <= 0) {
-                          return 'Ingresa un monto mayor a \$0 COP';
+                          return 'Ingresa un monto mayor a cero';
                         }
                         return null;
                       },
@@ -291,22 +295,38 @@ class _RegisterIncomeScreenState extends ConsumerState<RegisterIncomeScreen> {
                       runSpacing: AppSpacing.xs,
                       children: [
                         ActionChip(
-                          label: const Text('+ \$50.000'),
+                          label: Text(
+                            '+ ${Money.of(context).format((Money.of(context).code == 'COP' ? 50000 : 50) * Money.of(context).scale)}',
+                          ),
                           onPressed: isBusy
                               ? null
-                              : () => _addQuickAmount(50000),
+                              : () => _addQuickAmount(
+                                  Money.of(context).code == 'COP' ? 50000 : 50,
+                                ),
                         ),
                         ActionChip(
-                          label: const Text('+ \$150.000'),
+                          label: Text(
+                            '+ ${Money.of(context).format((Money.of(context).code == 'COP' ? 150000 : 150) * Money.of(context).scale)}',
+                          ),
                           onPressed: isBusy
                               ? null
-                              : () => _addQuickAmount(150000),
+                              : () => _addQuickAmount(
+                                  Money.of(context).code == 'COP'
+                                      ? 150000
+                                      : 150,
+                                ),
                         ),
                         ActionChip(
-                          label: const Text('+ \$300.000'),
+                          label: Text(
+                            '+ ${Money.of(context).format((Money.of(context).code == 'COP' ? 300000 : 300) * Money.of(context).scale)}',
+                          ),
                           onPressed: isBusy
                               ? null
-                              : () => _addQuickAmount(300000),
+                              : () => _addQuickAmount(
+                                  Money.of(context).code == 'COP'
+                                      ? 300000
+                                      : 300,
+                                ),
                         ),
                       ],
                     ),
@@ -317,7 +337,7 @@ class _RegisterIncomeScreenState extends ConsumerState<RegisterIncomeScreen> {
                       textCapitalization: TextCapitalization.sentences,
                       textInputAction: TextInputAction.next,
                       scrollPadding: const EdgeInsets.only(bottom: 120),
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: 'Motivo del ingreso',
                         hintText: 'Ej. Horas extras fin de semana',
                       ),
@@ -383,7 +403,7 @@ class _RegisterIncomeScreenState extends ConsumerState<RegisterIncomeScreen> {
                       enabled: !isBusy,
                       maxLines: 2,
                       scrollPadding: const EdgeInsets.only(bottom: 120),
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: 'Nota (opcional)',
                         hintText: 'Cliente, proyecto o detalle adicional...',
                       ),

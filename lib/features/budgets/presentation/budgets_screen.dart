@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:mi_bolsillo/core/formatting/cop_formatter.dart';
+import 'package:mi_bolsillo/core/currency/money.dart';
 import 'package:mi_bolsillo/core/formatting/date_formatter.dart';
 import 'package:mi_bolsillo/core/routing/app_routes.dart';
 import 'package:mi_bolsillo/core/theme/app_colors.dart';
@@ -110,7 +110,7 @@ class BudgetsScreen extends ConsumerWidget {
                                 fit: BoxFit.scaleDown,
                                 alignment: Alignment.centerLeft,
                                 child: Text(
-                                  '${CopFormatter.format(totalSpent)} / ${CopFormatter.format(totalLimit)}',
+                                  '${Money.of(context).format(totalSpent)} / ${Money.of(context).format(totalLimit)}',
                                   style: theme.textTheme.headlineSmall
                                       ?.copyWith(color: Colors.white),
                                 ),
@@ -137,8 +137,8 @@ class BudgetsScreen extends ConsumerWidget {
                               const SizedBox(height: AppSpacing.xs),
                               Text(
                                 totalRemaining >= 0
-                                    ? 'Disponible en presupuestos: ${CopFormatter.format(totalRemaining)}'
-                                    : 'Excedido por ${CopFormatter.format(totalRemaining.abs())}',
+                                    ? 'Disponible en presupuestos: ${Money.of(context).format(totalRemaining)}'
+                                    : 'Excedido por ${Money.of(context).format(totalRemaining.abs())}',
                                 style: theme.textTheme.bodyMedium?.copyWith(
                                   color: Colors.white.withValues(alpha: 0.9),
                                 ),
@@ -287,8 +287,8 @@ class _BudgetCategoryCard extends StatelessWidget {
                   Expanded(
                     child: Text(
                       progress.remainingCop >= 0
-                          ? 'Gastado ${CopFormatter.format(progress.spentCop)} · Restan ${CopFormatter.format(progress.remainingCop)}'
-                          : 'Gastado ${CopFormatter.format(progress.spentCop)} · Excedido por ${CopFormatter.format(progress.remainingCop.abs())}',
+                          ? 'Gastado ${Money.of(context).format(progress.spentCop)} · Restan ${Money.of(context).format(progress.remainingCop)}'
+                          : 'Gastado ${Money.of(context).format(progress.spentCop)} · Excedido por ${Money.of(context).format(progress.remainingCop.abs())}',
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: progress.remainingCop < 0
                             ? semantic.expense

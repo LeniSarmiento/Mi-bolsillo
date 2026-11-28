@@ -1,10 +1,10 @@
 # Mi Bolsillo
 
-Aplicación Flutter de finanzas personales en pesos colombianos. El primer uso comienza con una base vacía y un formulario de ingreso mensual. Las pantallas de Stitch consumen repositorios locales mediante Riverpod. Android guarda SQLite cifrada en el directorio privado y requiere el bloqueo del dispositivo. La versión web usa SQLite con almacenamiento del navegador para el origen donde se abre; no dispone del cifrado de base, Keystore ni bloqueo de Android.
+Aplicación Flutter de finanzas personales con una moneda por perfil y 155 monedas seleccionables. El primer uso comienza con una base vacía y un formulario de ingreso mensual. Las pantallas de Stitch consumen repositorios locales mediante Riverpod. Android guarda SQLite cifrada en el directorio privado y requiere el bloqueo del dispositivo. La versión web usa SQLite con almacenamiento del navegador para el origen donde se abre; no dispone del cifrado de base, Keystore ni bloqueo de Android.
 
 ## Ejecutar
 
-Probado con Flutter 3.50.1 y Dart 3.14.0. Mejoras de seguridad en `feature/security-hardening`:
+Probado con Flutter 3.50.1 y Dart 3.14.0. Selección de moneda en `feature/currency-selection`:
 
 ```sh
 flutter pub get
@@ -25,7 +25,7 @@ El APK debug se genera en `build/app/outputs/flutter-apk/app-debug.apk`. La vers
 - `lib/data/finance_database.dart` define el esquema Drift. La versión 1 contiene categorías, movimientos, presupuestos y preferencias. La migración 1 → 2 agrega una tabla de huellas de detección y la 2 → 3 agrega recibos idempotentes para alertas de presupuesto. Las instalaciones nuevas siembran las categorías de gasto, ingresos adicionales y salario.
 - `lib/data/ledger.dart` contiene las operaciones de escritura, programación y consulta. Los salarios, gastos e ingresos adicionales son registros del mismo libro. Cada repositorio presenta al frontend únicamente sus tipos de movimiento. La vista de historial combina esas proyecciones.
 - El disponible es un **presupuesto mensual**, no el saldo bancario ni el efectivo disponible: suma el ingreso base previsto del mes y los ingresos adicionales confirmados, y resta los gastos confirmados hasta la fecha local. La repetición del ingreso base ocurre el día 1; la frecuencia habitual de cobro es informativa y no programa depósitos. Un cambio desde Perfil afecta al mes actual y su repetición futura. Se permite 0 si no hay ingreso fijo y el historial anterior se conserva. El ingreso base no se elimina desde Movimientos.
-- Los importes se guardan en columnas INTEGER. Pegar `1.250,00` registra 1250 COP; fracciones distintas de cero, valores negativos, divisas y formatos ambiguos se rechazan. La previsualización de un gasto respeta su fecha y el periodo original al editar.
+- Los importes se guardan en columnas INTEGER. En COP, `1.250,00` registra 1250 pesos; en USD registra 125000 centavos. Se rechazan negativos, códigos de otra moneda, decimales excesivos y formatos ambiguos. La previsualización de un gasto respeta su fecha y el periodo original al editar.
 - Cada movimiento recurrente conserva la próxima fecha. El inicio, la reanudación y el cambio de día en primer plano procesan las fechas vencidas. Las repeticiones son cada 7 o 14 días o por mes calendario. Si un mes carece del día original se usa su último día. La inserción y el avance de fecha comparten una transacción y la pareja plantilla-fecha es única. Desactivar una regla conserva su historial.
 - Tanto en Inicio como en Movimientos, una serie ofrece **Solo este movimiento** y **Próximas repeticiones**. Editar una ocurrencia cambia exclusivamente ese registro; la programación posterior mantiene sus valores anteriores. Editar las próximas pide una primera fecha posterior a hoy, crea una plantilla futura y congela la anterior sin cambiar importes ni fechas del historial. El cambio de frecuencia no genera registros retroactivos. **Detener próximas repeticiones** cancela la plantilla futura y conserva el historial.
 - Estas operaciones se ejecutan en una transacción. Los miembros históricos apuntan a la plantilla activa mediante `parent`; `scheduled` conserva el día original de una plantilla mensual para pasar por febrero sin desplazar el día 29, 30 o 31 de los siguientes meses. No se añaden columnas ni cambia el esquema 3. Una segunda escritura sobre una programación reemplazada se rechaza y requiere recargar.
@@ -55,7 +55,7 @@ El sobre binario `MBSAFE01` utiliza AES-256-GCM, nonce de 12 bytes, salt aleator
 
 Al terminar de leer una importación en Android se solicita la limpieza de los archivos temporales privados del selector, incluso si se cancela o falla la lectura. Es una limpieza de mejor esfuerzo; una interrupción del proceso o una falla del sistema puede dejar caché. El archivo original elegido por el usuario no se elimina.
 
-Restaurar valida formato, versión, enteros, categorías, identificadores, fechas y reglas de recurrencia antes de pedir confirmación. Rechaza dos ingresos base en el mismo mes, varias programaciones de salario activas, pendientes que no sean gastos de notificaciones, relaciones incompatibles y expansión excesiva de recurrencias. Reemplaza la base en una única transacción; ante un error de escritura se revierte íntegramente. Se bloquean las acciones de interfaz durante la operación. Detección, recordatorios y alertas quedan pausados hasta que el usuario los active. El JSON interno conserva formato 2 del esquema 3; no cambia el esquema SQL.
+Restaurar valida formato, versión, enteros, categorías, identificadores, fechas y reglas de recurrencia antes de pedir confirmación. Rechaza dos ingresos base en el mismo mes, varias programaciones de salario activas, pendientes que no sean gastos de notificaciones, relaciones incompatibles y expansión excesiva de recurrencias. Reemplaza la base en una única transacción; ante un error de escritura se revierte íntegramente. Se bloquean las acciones de interfaz durante la operación. Detección, recordatorios y alertas quedan pausados hasta que el usuario los active. El JSON interno usa formato 3 del esquema SQL 3 e incluye moneda y precisión. Los formatos 1 y 2 se leen como COP; las versiones antiguas rechazan el formato 3. No cambia el esquema SQL.
 
 ## Protección Android y migración
 
@@ -88,8 +88,18 @@ Las pruebas de seguridad incluyen contraseña incorrecta, alteración y truncado
 
 Los recursos web `drift_worker.js` y `sqlite3.wasm` son los binarios de la release de Drift 2.35.4, compatibles con sqlite3 3.9.2. Se empaquetan con el proyecto. Al actualizar Drift, sustituye ambos por los recursos compatibles y comprueba sus sumas SHA-256.
 
-### Recuperaci�n de recurrencias y fallos de migraci�n
+### Recuperación de recurrencias y fallos de migración
 
-Si el arranque detecta repeticiones fuera de los l�mites admitidos, ofrece detener todas las repeticiones y abrir el historial. La acci�n requiere pulsar el bot�n explicativo: conserva los movimientos registrados, no genera el atraso y desactiva las programaciones existentes, incluido el ingreso base. Despu�s se pueden crear nuevas series y revisar el ingreso base en Perfil. No se omiten los errores de base de datos ni se borran datos para intentar abrir la aplicaci�n.
+Si el arranque detecta repeticiones fuera de los límites admitidos, ofrece detener todas las repeticiones y abrir el historial. La acción requiere pulsar el botón explicativo: conserva los movimientos registrados, no genera el atraso y desactiva las programaciones existentes, incluido el ingreso base. Después se pueden crear nuevas series y revisar el ingreso base en Perfil. No se omiten los errores de base de datos ni se borran datos para intentar abrir la aplicación.
 
-Una migraci�n fallida cierra primero todas sus conexiones y limpia el temporal y sus archivos auxiliares, conservando el original. Si el sistema impide la limpieza o mata el proceso, el siguiente intento vuelve a limpiarlos. No se garantiza borrado forense en memoria flash.
+Una migración fallida cierra primero todas sus conexiones y limpia el temporal y sus archivos auxiliares, conservando el original. Si el sistema impide la limpieza o mata el proceso, el siguiente intento vuelve a limpiarlos. No se garantiza borrado forense en memoria flash.
+
+## Moneda del perfil
+
+La configuración inicial permite elegir entre 155 monedas mediante búsqueda por nombre o código. Latinoamérica y las monedas principales aparecen primero y también se pueden buscar por país. El catálogo local usa [ISO 4217 de SIX](https://www.six-group.com/en/products-services/financial-information/market-reference-data/data-standards.html) (lista del 17 de septiembre de 2026) y nombres españoles de [Unicode CLDR](https://github.com/unicode-org/cldr-json). Excluye monedas históricas, metales y unidades de fondos. No requiere internet.
+
+Los enteros representan unidades menores: 125050 significa 1250,50 USD. Se admiten los decimales del catálogo, incluido cero para CLP, PYG y JPY y tres para KWD. COP conserva pesos enteros por compatibilidad con los datos existentes, aunque ISO declare dos decimales. Los nombres históricos de contratos como `amountCop` se conservan; fuera de COP contienen unidades menores de la moneda del perfil. La interfaz usa punto para miles y coma decimal, con código ISO explícito para evitar confundir símbolos compartidos.
+
+Perfil permite cambiar la moneda solo mientras no haya movimientos, presupuestos ni salario registrado. La validación se ejecuta dentro de la transacción SQLite: no se convierte dinero ni se reinterpreta el historial. CSV exporta números decimales con el código en la cabecera; PDF, presupuestos y resúmenes usan la moneda elegida. Los respaldos nuevos identifican moneda y precisión y rechazan discrepancias.
+
+La detección automática sigue limitada a COP: no se importan avisos colombianos en perfiles con otra moneda. Sus gastos se registran manualmente. No se combinan varias monedas en el mismo saldo ni se aplican tipos de cambio.

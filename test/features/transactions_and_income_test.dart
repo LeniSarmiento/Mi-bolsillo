@@ -41,7 +41,9 @@ void main() {
       await tester.tap(find.text('Guardar ingreso'));
       await tester.pumpAndSettle();
       expect(
-        find.text('Ingresa un monto válido en COP y el motivo del ingreso.'),
+        find.text(
+          'Ingresa un monto válido en tu moneda y el motivo del ingreso.',
+        ),
         findsOneWidget,
       );
 

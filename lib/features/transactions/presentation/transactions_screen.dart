@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:mi_bolsillo/core/formatting/cop_formatter.dart';
+import 'package:mi_bolsillo/core/currency/money.dart';
 import 'package:mi_bolsillo/core/formatting/date_formatter.dart';
 import 'package:mi_bolsillo/core/formatting/exports.dart';
 import 'package:mi_bolsillo/core/routing/app_routes.dart';
@@ -88,7 +88,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
       context,
       title: '¿Eliminar movimiento?',
       description:
-          'Se eliminará "${tx.description}" (${CopFormatter.formatSigned(tx.amountCop, isPositive: tx.isIncome)}) de tu historial.${tx.recurrence != RecurrenceFrequency.none ? ' También se cancelarán sus próximas repeticiones; las anteriores se conservan.' : ''}',
+          'Se eliminará "${tx.description}" (${Money.of(context).formatSigned(tx.amountCop, isPositive: tx.isIncome)}) de tu historial.${tx.recurrence != RecurrenceFrequency.none ? ' También se cancelarán sus próximas repeticiones; las anteriores se conservan.' : ''}',
     );
     if (!confirmed || !mounted) return;
 
@@ -184,7 +184,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                                         fit: BoxFit.scaleDown,
                                         alignment: Alignment.centerLeft,
                                         child: Text(
-                                          CopFormatter.formatSigned(
+                                          Money.of(context).formatSigned(
                                             summary.totalIncomeCop,
                                             isPositive: true,
                                           ),
@@ -210,7 +210,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
                                         fit: BoxFit.scaleDown,
                                         alignment: Alignment.centerRight,
                                         child: Text(
-                                          CopFormatter.formatSigned(
+                                          Money.of(context).formatSigned(
                                             summary.expensesCop,
                                             isPositive: false,
                                           ),

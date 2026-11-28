@@ -1,3 +1,5 @@
+import '../../profile/application/settings_controller.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -77,7 +79,8 @@ class AutoDetectionScreen extends ConsumerWidget {
     final theme = Theme.of(context);
     final semantic = context.semanticColors;
     final state = ref.watch(automaticDetectionControllerProvider);
-    final supported = ref.watch(bridgeProvider).supported;
+    final isCop = ref.watch(settingsControllerProvider).currencyCode == 'COP';
+    final supported = ref.watch(bridgeProvider).supported && isCop;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Detección automática')),
@@ -94,6 +97,10 @@ class AutoDetectionScreen extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        if (!isCop)
+                          const Text(
+                            'La detección automática admite solo COP y las aplicaciones colombianas indicadas. Para tu moneda registra los gastos manualmente.',
+                          ),
                         if (state.errorMessage != null) ...[
                           InlineErrorBanner(
                             message: state.errorMessage!,

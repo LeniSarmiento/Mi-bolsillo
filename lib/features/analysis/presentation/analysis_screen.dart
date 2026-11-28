@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:mi_bolsillo/core/formatting/cop_formatter.dart';
+import 'package:mi_bolsillo/core/currency/money.dart';
 import 'package:mi_bolsillo/core/formatting/exports.dart';
 import 'package:mi_bolsillo/core/routing/app_routes.dart';
 import 'package:mi_bolsillo/core/theme/app_colors.dart';
@@ -179,15 +179,14 @@ class _AnalysisScreenState extends ConsumerState<AnalysisScreen> {
                                   const SizedBox(height: AppSpacing.sm),
                                   _FlowRow(
                                     label: 'Ingresos totales',
-                                    value: CopFormatter.format(
-                                      report.totalIncomeCop,
-                                    ),
+                                    value: Money.of(context)
+                                        .format(report.totalIncomeCop),
                                     color: semantic.income,
                                   ),
                                   const SizedBox(height: 6),
                                   _FlowRow(
                                     label: 'Gastos totales',
-                                    value: CopFormatter.formatSigned(
+                                    value: Money.of(context).formatSigned(
                                       report.totalExpensesCop,
                                       isPositive: false,
                                     ),
@@ -198,7 +197,8 @@ class _AnalysisScreenState extends ConsumerState<AnalysisScreen> {
                                     label: report.savedCop >= 0
                                         ? 'Saldo libre'
                                         : 'Déficit del período',
-                                    value: CopFormatter.format(report.savedCop),
+                                    value: Money.of(context)
+                                        .format(report.savedCop),
                                     color: report.savedCop >= 0
                                         ? semantic.income
                                         : semantic.expense,
@@ -250,7 +250,7 @@ class _AnalysisScreenState extends ConsumerState<AnalysisScreen> {
                                                   child: FittedBox(
                                                     fit: BoxFit.scaleDown,
                                                     child: Text(
-                                                      CopFormatter.format(
+                                                      Money.of(context).format(
                                                         report.totalExpensesCop,
                                                         includeCurrency: false,
                                                       ),
@@ -303,7 +303,7 @@ class _AnalysisScreenState extends ConsumerState<AnalysisScreen> {
                                               fit: BoxFit.scaleDown,
                                               alignment: Alignment.centerRight,
                                               child: Text(
-                                                '${item.percentage}% · ${CopFormatter.format(item.amountCop, includeCurrency: false)}',
+                                                '${item.percentage}% · ${Money.of(context).format(item.amountCop, includeCurrency: false)}',
                                                 style:
                                                     theme.textTheme.titleSmall,
                                               ),
@@ -341,7 +341,7 @@ class _AnalysisScreenState extends ConsumerState<AnalysisScreen> {
                                           style: theme.textTheme.titleSmall,
                                         ),
                                         Text(
-                                          'Promedio de gasto diario: ${CopFormatter.format(report.dailyAverageCop)} / día.',
+                                          'Promedio de gasto diario: ${Money.of(context).format(report.dailyAverageCop)} / día.',
                                           style: theme.textTheme.bodyMedium,
                                         ),
                                       ],

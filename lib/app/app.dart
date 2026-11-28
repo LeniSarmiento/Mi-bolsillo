@@ -1,3 +1,6 @@
+import '../core/currency/money.dart';
+import '../core/currency/app_currency.dart';
+
 import 'dart:async';
 
 import '../data/local_detection.dart';
@@ -102,7 +105,14 @@ class _MiBolsilloAppState extends ConsumerState<MiBolsilloApp>
       settingsControllerProvider.select((s) => s.themeMode),
     );
 
+    final currency = ref.watch(
+      settingsControllerProvider.select((s) => s.currencyCode),
+    );
     return MaterialApp.router(
+      builder: (context, child) => MoneyScope(
+        money: Money(AppCurrency.byCode(currency)),
+        child: KeyedSubtree(key: ValueKey(currency), child: child!),
+      ),
       title: 'Mi Bolsillo',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,

@@ -6,7 +6,7 @@ import '../../transactions/presentation/edit_movement.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mi_bolsillo/app/providers.dart';
-import 'package:mi_bolsillo/core/formatting/cop_formatter.dart';
+import 'package:mi_bolsillo/core/currency/money.dart';
 import 'package:mi_bolsillo/core/formatting/date_formatter.dart';
 import 'package:mi_bolsillo/core/routing/app_routes.dart';
 import 'package:mi_bolsillo/core/theme/app_colors.dart';
@@ -149,9 +149,8 @@ class DashboardScreen extends ConsumerWidget {
                         if (summary.isNegative && !settings.hideBalances) ...[
                           const SizedBox(height: AppSpacing.md),
                           NegativeBalanceBanner(
-                            deficitCopText: CopFormatter.format(
-                              summary.availableCop.abs(),
-                            ),
+                            deficitCopText: Money.of(context)
+                                .format(summary.availableCop.abs()),
                           ),
                         ],
                         const SizedBox(height: AppSpacing.md),
@@ -472,7 +471,7 @@ class _GreetingHeader extends StatelessWidget {
                     ? 'Montos ocultos en Inicio'
                     : isNegative
                     ? 'Atención · Disponible en déficit'
-                    : '$remainingDays días restantes · ~${CopFormatter.format(dailyPaceCop)} / día',
+                    : '$remainingDays días restantes · ~${Money.of(context).format(dailyPaceCop)} / día',
                 style: theme.textTheme.bodyMedium,
               ),
             ],
@@ -611,8 +610,8 @@ class _HeroBalanceCard extends StatelessWidget {
     final theme = Theme.of(context);
     final semantic = context.semanticColors;
     final balanceText = hideBalances
-        ? '\$ ••••••• COP'
-        : CopFormatter.format(summary.availableCop);
+        ? '••••••• ${Money.of(context).code}'
+        : Money.of(context).format(summary.availableCop);
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.lg),
@@ -691,7 +690,7 @@ class _HeroBalanceCard extends StatelessWidget {
           Text(
             hideBalances
                 ? 'Ingresos, gastos y proporciones ocultos'
-                : '${summary.committedPercent}% comprometido · ${CopFormatter.format(summary.expensesCop)} de ${CopFormatter.format(summary.totalIncomeCop)}',
+                : '${summary.committedPercent}% comprometido · ${Money.of(context).format(summary.expensesCop)} de ${Money.of(context).format(summary.totalIncomeCop)}',
             style: theme.textTheme.bodyMedium?.copyWith(
               color: Colors.white.withValues(alpha: 0.9),
             ),
@@ -733,7 +732,7 @@ class _SeparateSummaryGrid extends StatelessWidget {
             _MetricCard(
               label: 'Ingreso base previsto',
               value: maskOrFormat(
-                CopFormatter.format(summary.monthlyIncomeCop),
+                Money.of(context).format(summary.monthlyIncomeCop),
               ),
               icon: Icons.account_balance_wallet_outlined,
               accentColor: semantic.income,
@@ -742,10 +741,9 @@ class _SeparateSummaryGrid extends StatelessWidget {
             _MetricCard(
               label: 'Ingresos adicionales',
               value: maskOrFormat(
-                CopFormatter.formatSigned(
-                  summary.additionalIncomeCop,
-                  isPositive: true,
-                ),
+                Money.of(
+                  context,
+                ).formatSigned(summary.additionalIncomeCop, isPositive: true),
               ),
               icon: Icons.add_circle_outline_rounded,
               accentColor: semantic.income,
@@ -754,10 +752,8 @@ class _SeparateSummaryGrid extends StatelessWidget {
             _MetricCard(
               label: 'Gastos',
               value: maskOrFormat(
-                CopFormatter.formatSigned(
-                  summary.expensesCop,
-                  isPositive: false,
-                ),
+                Money.of(context)
+                    .formatSigned(summary.expensesCop, isPositive: false),
               ),
               icon: Icons.arrow_circle_down_rounded,
               accentColor: semantic.expense,
@@ -765,7 +761,9 @@ class _SeparateSummaryGrid extends StatelessWidget {
             ),
             _MetricCard(
               label: 'Disponible este mes',
-              value: maskOrFormat(CopFormatter.format(summary.availableCop)),
+              value: maskOrFormat(
+                Money.of(context).format(summary.availableCop),
+              ),
               icon: summary.isNegative && !hideBalances
                   ? Icons.warning_amber_rounded
                   : Icons.savings_outlined,

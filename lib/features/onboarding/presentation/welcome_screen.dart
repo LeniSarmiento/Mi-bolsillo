@@ -78,7 +78,7 @@ class WelcomeScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   Text(
-                    'Organiza tu ingreso mensual, registra entradas adicionales y controla tus gastos en pesos colombianos (COP) sin complicaciones.',
+                    'Organiza tu ingreso mensual, registra entradas adicionales y controla tus gastos en la moneda de tu país sin complicaciones.',
                     textAlign: TextAlign.center,
                     style: theme.textTheme.bodyLarge?.copyWith(
                       color: semantic.mutedText,

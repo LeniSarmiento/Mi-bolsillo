@@ -1,3 +1,6 @@
+import '../../../core/currency/app_currency.dart';
+import '../../../core/currency/currency_picker.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'backup_controls.dart';
@@ -6,7 +9,7 @@ import '../../../core/security/device_security.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mi_bolsillo/app/providers.dart';
-import 'package:mi_bolsillo/core/formatting/cop_formatter.dart';
+import 'package:mi_bolsillo/core/currency/money.dart';
 import 'package:mi_bolsillo/core/routing/app_routes.dart';
 import 'package:mi_bolsillo/core/theme/app_colors.dart';
 import 'package:mi_bolsillo/core/theme/app_spacing.dart';
@@ -175,7 +178,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           ),
                           title: const Text('Ingreso mensual previsto'),
                           subtitle: Text(
-                            CopFormatter.format(settings.monthlyIncomeCop),
+                            Money.of(context).format(settings.monthlyIncomeCop),
                           ),
                           trailing: const Icon(Icons.chevron_right_rounded),
                           onTap: () => context.push(AppRoutes.onboardingIncome),
@@ -187,10 +190,40 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           subtitle: Text(settings.payFrequency.label),
                         ),
                         const Divider(height: 1),
-                        const ListTile(
-                          leading: Icon(Icons.payments_outlined),
-                          title: Text('Moneda predeterminada'),
-                          subtitle: Text('Peso colombiano (COP \$)'),
+                        ListTile(
+                          leading: const Icon(Icons.payments_outlined),
+                          title: const Text('Moneda predeterminada'),
+                          subtitle: Text(
+                            AppCurrency.byCode(settings.currencyCode).label,
+                          ),
+                          trailing: const Icon(Icons.chevron_right_rounded),
+                          onTap: () async {
+                            final code = await pickCurrency(
+                              context,
+                              settings.currencyCode,
+                            );
+                            if (code == null ||
+                                code == settings.currencyCode ||
+                                !mounted) {
+                              return;
+                            }
+                            try {
+                              await ref
+                                  .read(settingsControllerProvider.notifier)
+                                  .updateCurrency(code);
+                            } on FormatException catch (error) {
+                              if (context.mounted) {
+                                AppSnackbar.showError(context, error.message);
+                              }
+                            } catch (_) {
+                              if (context.mounted) {
+                                AppSnackbar.showError(
+                                  context,
+                                  'No se pudo guardar la moneda.',
+                                );
+                              }
+                            }
+                          },
                         ),
                       ],
                     ),
@@ -208,7 +241,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           leading: const Icon(Icons.bolt_rounded),
                           title: const Text('Detección automática'),
                           subtitle: Text(
-                            !bridgeSupported
+                            settings.currencyCode != 'COP'
+                                ? 'Solo disponible para COP'
+                                : !bridgeSupported
                                 ? 'Disponible en Android'
                                 : autoDetectEnabled
                                 ? 'Activa'

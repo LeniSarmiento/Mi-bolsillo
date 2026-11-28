@@ -43,7 +43,7 @@ void main() {
     await tester.tap(find.text('Crear mi presupuesto'));
     await tester.pumpAndSettle();
     expect(
-      find.text('Ingresa un ingreso mensual válido en pesos colombianos.'),
+      find.text('Ingresa un ingreso mensual válido en tu moneda.'),
       findsOneWidget,
     );
 

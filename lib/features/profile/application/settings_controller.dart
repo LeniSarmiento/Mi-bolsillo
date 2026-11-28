@@ -1,4 +1,5 @@
 import '../../../data/local_repositories.dart';
+import '../../automatic_detection/application/automatic_detection_controller.dart';
 import '../../transactions/application/transactions_controller.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -35,11 +36,13 @@ class SettingsController extends Notifier<UserSettings> {
 
   Future<void> completeOnboarding({
     required int monthlyIncomeCop,
+    String? currencyCode,
     required PayFrequency payFrequency,
     required bool autoRepeatBaseIncome,
   }) => _enqueue(() async {
     final updated = state.copyWith(
       monthlyIncomeCop: monthlyIncomeCop,
+      currencyCode: currencyCode,
       payFrequency: payFrequency,
       autoRepeatBaseIncome: autoRepeatBaseIncome,
       onboardingCompleted: true,
@@ -48,7 +51,26 @@ class SettingsController extends Notifier<UserSettings> {
     state = repo is LocalSettings
         ? await repo.configureIncome(updated)
         : await repo.updateSettings(updated);
+    await _pauseUnsupportedDetection();
     await ref.read(transactionsControllerProvider.notifier).loadTransactions();
+  });
+
+  Future<void> _pauseUnsupportedDetection() async {
+    if (state.currencyCode != 'COP') {
+      try {
+        await ref.read(bridgeProvider).setEnabled(false);
+      } catch (_) {
+        // Import is also guarded in the repository, even if Android is unavailable.
+      }
+      ref.invalidate(automaticDetectionControllerProvider);
+    }
+  }
+
+  Future<void> updateCurrency(String code) => _enqueue(() async {
+    state = await ref
+        .read(settingsRepositoryProvider)
+        .updateSettings(state.copyWith(currencyCode: code));
+    await _pauseUnsupportedDetection();
   });
 
   Future<void> updateMonthlyIncome(int monthlyIncomeCop) => _enqueue(() async {
